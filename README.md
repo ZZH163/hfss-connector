@@ -6,9 +6,9 @@
 
 Windows 需要安装 HFSS 2024 R1 并具备可用求解许可，同时需要 PowerShell 7、Node.js 22 或更新版及 Codex CLI。在保留此目录的固定位置运行：
 
-    pwsh -File .\install.ps1
+    pwsh -File .\install.ps1 -ProjectRoot C:\work\my-hfss-project
 
-AEDT 2024 R1 的运行路径需要使用 ASCII 字符。默认目录不符合时，可传入有写权限的 `-RunRoot` 路径。安装脚本保留 Codex 的 MCP 审批默认设置。重新打开 Codex 或新建会话加载连接器。
+AEDT 2024 R1 的运行路径需要使用 ASCII 字符。默认写到项目的 runs/mcp。目录不符合时，可传入有写权限的 `-RunRoot` 路径。安装脚本保留 Codex 的 MCP 审批默认设置。安装只写入目标项目的 .codex/config.toml。打开该受信任项目的新会话即可加载。
 
 ## 使用
 
@@ -20,4 +20,4 @@ AEDT 2024 R1 的运行路径需要使用 ASCII 字符。默认目录不符合时
 
 `scripts/cavity.py` 是已用于真机验收的谐振腔本征模示例。可选的 `SKILL.md` 可与 `scripts` 放在 Codex 用户技能目录下的 `hfss-local` 文件夹中。提交的脚本拥有当前用户权限，请提交可信脚本。任务运行期间应保持会话开启。
 
-卸载连接器可运行 `codex mcp remove hfss`。
+卸载时，从项目的 .codex/config.toml 移除 mcp_servers.hfss 及其 env 配置段。
