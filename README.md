@@ -1,23 +1,53 @@
-# HFSS 2024 R1 MCP 连接器
+# HFSS MCP Connector
 
-连接 Codex 和本机 Ansys Electronics Desktop 2024 R1（2024.1）。Codex 通过 MCP 提交 IronPython 2.7 脚本，由 AEDT 批处理执行。任务可以建模、运行仿真、导出数据和工程，随后由 Codex 读取结果并按要求分析、绘图或迭代优化。
+在 Windows 上通过 MCP 将 Codex 连接到本机 Ansys Electronics Desktop（AEDT）2024 R1。连接器接收 IronPython 2.7 脚本，启动独立的 AEDT 批处理任务，并返回任务状态和本地产物路径。
+
+[English documentation](README.en.md)
 
 ## 安装
 
-Windows 需要安装 HFSS 2024 R1 并具备可用求解许可，同时需要 PowerShell 7、Node.js 22 或更新版及 Codex CLI。在保留此目录的固定位置运行：
+需要 Windows、PowerShell 7、Node.js 22 或更新版本，以及带有效求解许可的 AEDT 2024 R1（2024.1）。确认 `ANSYSEM_ROOT241` 指向含有 `ansysedt.exe` 的 Win64 目录。
 
-    pwsh -File .\install.ps1 -ProjectRoot C:\work\my-hfss-project
+```powershell
+git clone https://github.com/ZZH163/hfss-connector.git
+Set-Location hfss-connector
+pwsh -NoProfile -File .\install.ps1 -ProjectRoot C:\work\my-hfss-project
+```
 
-AEDT 2024 R1 的运行路径需要使用 ASCII 字符。默认写到项目的 runs/mcp。目录不符合时，可传入有写权限的 `-RunRoot` 路径。安装脚本保留 Codex 的 MCP 审批默认设置。安装只写入目标项目的 .codex/config.toml。打开该受信任项目的新会话即可加载。
+`-ProjectRoot` 必须是现有目录。安装器在该项目的 `.codex/config.toml` 注册 `hfss`。在信任该项目的新 Codex 会话中即可加载。配置引用连接器的绝对路径，移动源码目录后需要更新配置。
 
-## 使用
+任务默认写入项目的 `runs/mcp`。如果完整路径包含中文等非 ASCII 字符，在安装命令中添加 `-RunRoot C:\work\hfss-runs`，使用可写的 ASCII 路径。
 
-告诉 Codex「通过 hfss MCP 打开这个 .aedt 的副本，读取设计参数并按以下目标修改和求解」。脚本应使用 `oDesktop`，并将输出写到 `OUT`。可用工具如下。
+## 运行示例
 
-- `hfss_info` 检查安装和输出目录。
-- `hfss_submit` 提交完整脚本文本并返回任务 ID。
-- `hfss_job` 查询任务状态、产物路径和日志。
+在项目的 Codex 会话中，使用以下指令，并让 Codex 能读取连接器目录中的示例脚本。
 
-`scripts/cavity.py` 是已用于真机验收的谐振腔本征模示例。可选的 `SKILL.md` 可与 `scripts` 放在 Codex 用户技能目录下的 `hfss-local` 文件夹中。提交的脚本拥有当前用户权限，请提交可信脚本。任务运行期间应保持会话开启。
+> 用 hfss_info 检查 AEDT。读取连接器中的 scripts/cavity.py，通过 hfss_submit 提交完整脚本，再用 hfss_job 查询至任务结束，返回 Cavity.aedt 和 modes.eig 的路径。
 
-卸载时，从项目的 .codex/config.toml 移除 mcp_servers.hfss 及其 env 配置段。
+| 工具 | 参数 | 返回 |
+| --- | --- | --- |
+| `hfss_info` | 无 | AEDT 版本、可执行文件路径和任务目录 |
+| `hfss_submit` | `script`，完整 IronPython 2.7 脚本文本 | 任务 ID、`submitted` 状态和输出路径 |
+| `hfss_job` | `job_id`，提交返回的任务 ID | `running`、`succeeded` 或 `failed`，以及产物路径和日志 |
+
+脚本可以直接使用 AEDT 的 `oDesktop` 和连接器提供的输出目录 `OUT`。修改已有工程时，请使用副本。任务运行期间保持会话打开。脚本以当前 Windows 用户权限在本机执行，请只提交可信脚本。
+
+也可以从 PowerShell 直接运行示例，输出目录应尚未创建。
+
+```powershell
+pwsh -NoProfile -File .\scripts\run.ps1 -Script .\scripts\cavity.py -Output C:\work\hfss-cavity-smoke
+```
+
+## 排查和卸载
+
+- 工具未出现时，检查项目是否受信任、`.codex/config.toml` 中的路径是否有效，并新开该项目的会话。
+- 任务失败时，使用 `hfss_job` 查看错误。任务目录中保留 `input.py` 和 `worker.log`。若 AEDT 记录了脚本异常，可查看 `output/error.txt`。
+- 卸载时，从项目配置删除 `[mcp_servers.hfss]` 和 `[mcp_servers.hfss.env]` 两段。
+
+## 开发与许可
+
+`node --test` 运行无需 AEDT 的 MCP 协议测试。`scripts/cavity.py` 用于有求解许可的 AEDT 真机测试。`SKILL.md` 是可选的 Codex 技能说明。
+
+若要通过 MCP 运行真机测试，将 `HFSS_SMOKE_PARENT` 设为一个现有的可写 ASCII 目录，将 `HFSS_POWERSHELL` 设为 `(Get-Command pwsh.exe).Source` 返回的路径，再运行 `node --test`。测试会在该目录下创建独立子目录并保留产物。
+
+连接器源码采用 [MIT 许可证](LICENSE)。Ansys Electronics Desktop 和 HFSS 由 Ansys 提供，需要独立安装和授权。

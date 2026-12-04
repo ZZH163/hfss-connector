@@ -1,0 +1,8 @@
+/.codex/config.toml
+/runs/
+*.aedt
+*.aedt.*
+*.aedb/
+*.eig
+*.log
+__pycache__/
